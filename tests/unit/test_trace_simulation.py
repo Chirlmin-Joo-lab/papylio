@@ -257,9 +257,33 @@ def test_file_simulate_traces_makes_a_dataset(tmp_path):
     assert intensity.shape == (10, 2, 50)
     assert list(intensity.channel.values) == [0, 1]
     assert 'true_state' in intensity.coords
+    # same extra information as a real file, needed for selections and classifications
+    assert file.selected.shape == (10,)
+    assert file.FRET.shape == (10, 50)
 
     # making it again with the same name should not overwrite the dataset
     with pytest.raises(FileExistsError):
         File.simulate_traces(tmp_path, 'simulated_test',
                              transition_rate_matrix=transition_rate_matrix_two_states,
                              intensity_of_each_state_per_channel=intensity_of_each_state_per_channel_two_states)
+
+
+def test_simulated_file_works_with_classification_and_dwell_analysis(tmp_path):
+    # runs the high-level File methods on a simulated file, with a simple threshold classification
+    # (the hmm classification needs pomegranate and takes longer, so it is tested in the notebook instead)
+    from papylio.file import File
+    file = File.simulate_traces(tmp_path, 'simulated_dwells',
+                                transition_rate_matrix=transition_rate_matrix_two_states,
+                                intensity_of_each_state_per_channel=intensity_of_each_state_per_channel_two_states,
+                                number_of_molecules=100, number_of_frames=500,
+                                standard_deviation_of_intensity_noise=50, switches_during_frames=False, seed=1)
+    file.create_classification(name='classification_threshold', classification_type='threshold', variable='FRET',
+                               classification_configuration=dict(threshold=0.45))
+    file.apply_classifications(classification_threshold=[0, 1])
+    file.determine_dwells_from_classification(variable='FRET', selected=True, inactivate_start_and_end_states=True)
+    file.analyze_dwells(method='maximum_likelihood_estimation', number_of_exponentials=[1])
+
+    # the rates come out a bit lower than 2.0 and 1.0 because switches back and forth within one frame
+    # are not seen (-ln(P_ii)/dt gives 1.90 and 0.90 for a frame time of 0.1 s)
+    fitted_rates = file.dwell_analysis.k.squeeze().values
+    assert fitted_rates == pytest.approx([1.90, 0.90], rel=0.1)

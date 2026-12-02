@@ -227,6 +227,14 @@ class File:
 
         file = cls(path)
         file.dataset.set_variables(intensity=intensity)
+
+        # the same extra information as a real file gets when its coordinates are found and traces extracted,
+        # so that selections, classifications and dwell time analysis also work on simulated files
+        file.add_selected_to_dataset()
+        file.add_molecule_in_file_to_dataset()
+        file.add_file_to_dataset()
+        if number_of_channels > 1:
+            file.calculate_FRET()
         return file
 
     def __repr__(self):
@@ -1457,7 +1465,10 @@ class File:
             if classification_name not in all_classification_names:
                 raise ValueError(f'Classification {classification_name} does not exist')
 
-        classification_combined = np.zeros((self.number_of_molecules, self.number_of_frames), 'int8')
+        # the number of frames is read from the dataset, so this also works for files without a movie (simulated)
+        with netCDF4.Dataset(self.absolute_path.with_suffix('.nc')) as dataset:
+            number_of_frames = dataset.dimensions['frame'].size
+        classification_combined = np.zeros((self.number_of_molecules, number_of_frames), 'int8')
 
         for classification_name, state_indices in classification_assignment.items():
             if not classification_name.startswith('classification'):
