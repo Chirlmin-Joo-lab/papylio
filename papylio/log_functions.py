@@ -10,6 +10,7 @@ import sys
 from datetime import datetime
 import papylio
 import numpy as np
+import copy
 
 def function_arguments(function, function_locals):
     """Extract function arguments from local variables.
@@ -32,13 +33,14 @@ def function_arguments(function, function_locals):
     bound_args.apply_defaults()
     all_argument_values = bound_args.arguments
     all_argument_values.pop('self', None)
+    all_argument_values = copy.deepcopy(all_argument_values)
 
     if list(all_argument_values.keys())==['configuration']:
         all_argument_values = all_argument_values['configuration']
 
     return all_argument_values
 
-def function_arguments_json(function, function_locals):
+def function_arguments_to_json(function, function_locals):
     """Serialize function arguments to JSON string.
 
     Parameters
@@ -54,18 +56,41 @@ def function_arguments_json(function, function_locals):
         JSON-serialized function arguments
     """
     arguments = function_arguments(function, function_locals)
-    arguments = prepare_function_arguments_for_json(arguments)
-    return json.dumps(arguments)
+    arguments_json = arguments_to_json(arguments)
+    return arguments_json
 
-def prepare_function_arguments_for_json(arguments):
+def arguments_to_json(arguments):
     for keyword, argument in arguments.items():
         if isinstance(arguments[keyword], (slice, range)):
             arguments[keyword] = str(argument)
         elif isinstance(arguments[keyword], np.ndarray):
             arguments[keyword] = arguments[keyword].tolist()
         elif isinstance(arguments[keyword], dict):
-            arguments[keyword] = prepare_function_arguments_for_json(arguments[keyword])
+            arguments[keyword] = arguments_to_json(arguments[keyword])
+    return json.dumps(arguments)
+
+def arguments_from_json(arguments):
+    if isinstance(arguments, str):
+        arguments = json.loads(arguments)
+
+    for keyword, argument in arguments.items():
+        if isinstance(argument, str):
+            if argument.startswith('{') and argument.endswith('}'):
+                arguments[keyword] = arguments_from_json(argument)
+            elif argument.startswith('slice('):
+                values = argument[6:-1].split(',')
+                arguments[keyword] = slice(*[
+                    int(n.strip()) if n.strip() != 'None' else None
+                    for n in values
+                ])
+            elif argument.startswith('range('):
+                values = [int(n.strip()) for n in argument[6:-1].split(',')]
+                arguments[keyword] = range(*values)
+
+
+
     return arguments
+
 
 def get_current_datetime():
     """Get current date and time as formatted string.
@@ -102,7 +127,7 @@ def add_configuration_to_dataarray(dataarray, function=None, function_locals=Non
     """
     dataarray.attrs['version'] = papylio.__version__
     if function is not None:
-        dataarray.attrs['configuration'] = function_arguments_json(function, function_locals)
+        dataarray.attrs['configuration'] = function_arguments_to_json(function, function_locals)
     dataarray.attrs['datetime'] = get_current_datetime()
     if units is not None:
         dataarray.attrs['units'] = units

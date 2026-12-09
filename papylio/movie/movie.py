@@ -948,16 +948,24 @@ class Movie:
     def overlay_channels(self, image):
         """Overlay channels on top of image."""
 
+        #TODO: Make this work for any number of channels
+
         if image.ndim == 3:
             image = image[None, ...]
 
+        channels = image.channel
         for i in range(image.shape[0]):
-            for j in self.channel_indices[1:].values:
-                image[i, j, :, :] = self.channel_mapping[j - 1].transform_image(image[i, j, :, :].values, inverse=True)
+            for j in range(1, image.shape[1]):
+                channel_index = self.get_channel_indices_from_names(channels[j])[0]
+                channel_mapping = self.channel_mapping[channel_index - 1]
+                image[i, j, :, :] = channel_mapping.transform_image(image[i, j, :, :].values, inverse=True)
         image = image.sum(axis=1, keepdims=True)
+        image['channel'] = ['overlay']
+        main_channel_index = self.get_channel_indices_from_names(channels[0])[0]
+        image.attrs['channel_arrangement'] = [[[main_channel_index]]]
         return image
 
-    def make_image(self, frames=slice(0, 20), channels=None, illuminations=None,
+    def make_image(self, frames=0, channels=None, illuminations=None,
                   projection=None, apply_corrections=True, overlay_channels=False,# flatten_channels=False,
                   xarray=False):
         """ Construct a projection image
@@ -985,8 +993,12 @@ class Movie:
             frame_indices = self.frame_indices
         elif isinstance(frames, slice):
             frame_indices = self.frame_indices[frames]
+            # frames = str(frames).replace('slice(','').replace(',',':').replace(')','').replace(' ','')
         elif isinstance(frames, range):
             frame_indices = list(frames)
+            # frames = str(frames).replace('range(','').replace(',',':').replace(')','').replace(' ','')
+        elif isinstance(frames, str) and ':' in frames:
+            frame_indices = list(range(*[int(n) if not n == 'None' else None for n in frames.split(':')]))
         elif isinstance(frames, int):
             frame_indices = [frames]
         else:
@@ -1020,11 +1032,11 @@ class Movie:
             image = image[...,channel_indices,:,:]
             image.attrs['channel_arrangement'] = [[list(range(len(channel_indices)))]]
             channels = [self.channels[i] for i in channel_indices]
+        else:
+            channels = self.channels
 
         if overlay_channels:
             image = self.overlay_channels(image)
-            image['channel'] = ['overlay']
-            image.attrs['channel_arrangement'] = [[[0]]]
 
         # if flatten_channels:
         #     image = self.flatten_channels(image, self.channel_arrangement)
@@ -1095,14 +1107,21 @@ class Movie:
             if image.ndim == 3:
                 image = image[None, ...]
             image_configuration_metadata = metadata['image_configuration']
-            from papylio.log_functions import function_arguments_json
-            image_configuration_json = function_arguments_json(Movie.make_image, image_configuration)
+            from papylio.log_functions import function_arguments_to_json
+            image_configuration_json = function_arguments_to_json(Movie.make_image, image_configuration)
             if image_configuration_metadata != image_configuration_json:
                 warnings.warn(f'Image configuration in metadata does not match requested configuration. '
                               f'Metadata: {image_configuration_metadata}, Requested: {image_configuration_json}')
                 return None
             image = xr.DataArray(image, dims=('frame', 'channel', 'y', 'x'), coords={'channel': ('channel', channels)})
+
+            image.attrs['papylio_version'] = metadata['papylio_version']
+            image.attrs['datetime'] = metadata['datetime']
+            image.attrs['movie_configuration'] = metadata['movie_configuration']
+            image.attrs['image_configuration'] = metadata['image_configuration']
+
             return image
+
         else:
             return None
             # raise FileNotFoundError(f'Projection image not found at {image_filepath}')

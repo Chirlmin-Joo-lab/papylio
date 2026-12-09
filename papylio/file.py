@@ -40,7 +40,7 @@ from papylio.coordinate_optimization import  coordinates_within_margin, \
                                                     set_of_tuples_from_array, array_from_set_of_tuples, \
                                                     coordinates_within_margin_selection
 from papylio.trace_extraction import extract_traces
-from papylio.log_functions import add_configuration_to_dataarray
+from papylio.log_functions import add_configuration_to_dataarray, arguments_from_json
 from papylio.background_subtraction import extract_background
 from papylio.plugin_manager import plugins
 from papylio.analysis.dwell_time_extraction import dwell_times_from_classification
@@ -537,8 +537,7 @@ class File:
                               apply_corrections=False, path=self.experiment.main_path, filename='darkfield', filetype='tif')
         self.experiment.load_darkfield_correction()
 
-    def find_coordinates(self, channels=None,
-                         image_configuration=None, sliding_window=None,
+    def find_coordinates(self, image_configuration=None, sliding_window=None,
                          peak_finding_configuration=None, margin=10, fit_peaks=True, remove_peaks_with_close_neighbors=None):
         """
         Find and set the locations of all molecules within the movie's images.
@@ -550,27 +549,23 @@ class File:
         For configuration options see the "find_coordinates" section in the default configuration file.
         """
 
-        if channels is None:
-            channels = self.channels
-
         if image_configuration is None:
             image_configuration = dict()
 
         if peak_finding_configuration is None:
             peak_finding_configuration = dict()
 
-        if len(channels) > 1:
-            image_configuration['overlay_channels'] = True
+        image_configuration['overlay_channels'] = True
 
-        # TODO: copy relevant info from movie into dataset
-        self.movie.read_metadata()
+        # # TODO: copy relevant info from movie into dataset
+        #         # self.movie.read_metadata()
 
         image = self.get_image(**image_configuration)
-        channel_index = self.movie.get_channel_indices_from_names(channels)[0]
-        # if channel_index is None:
-        #     raise ValueError('Unknown channel')
-        if len(image.shape) == 3:
-            image = image[channel_index]
+        # channel_index = self.movie.get_channel_indices_from_names(channels)[0]
+        # # if channel_index is None:
+        # #     raise ValueError('Unknown channel')
+        # if len(image.shape) == 3:
+        #     image = image[channel_index]
 
         print(f' Finding molecules in {self}')
 
@@ -581,6 +576,7 @@ class File:
             coordinates = coordinates_within_margin(coordinates, image, margin=margin)
 
         # TODO: Make gaussian width configurable or derive from psf size
+        # Or superresolve_peaks?
         if fit_peaks:
             coordinates = coordinates_after_gaussian_fit(coordinates, image, gaussian_width=3)
 
@@ -603,7 +599,8 @@ class File:
                     item = getattr(self.movie, item_name)
                 coordinates.attrs[item_name] = item
 
-        self.set_coordinates_of_channel(coordinates, channel=channel_index)
+        channel = arguments_from_json(image.attrs['image_configuration'])['channels'][0]
+        self.set_coordinates_of_channel(coordinates, channel=channel)
 
     # TODO: update with new image_configuration
     def determine_psf_size(self, method='gaussian_fit', projection='average', frame_range=(0, 20), channel_index=0, illumination_index=0,
@@ -696,7 +693,7 @@ class File:
         Parameters:
             coordinates (xarray.DataArray): The coordinates to set.
         """
-        self.dataset.set_variables(coordinates=coordinates.drop_vars('file', errors='ignore'))
+        self.dataset.set_variables(coordinates=coordinates.drop_vars('file', errors='ignore'), overwrite=True)
         # TODO: Perhaps move this to the selection and make show_traces independent from selected.
         self.add_selected_to_dataset()
         self.add_molecule_in_file_to_dataset()
@@ -803,7 +800,7 @@ class File:
         """
         if name is None:
             name = self.name
-        dataset = self.dataset
+        dataset = self.dataset.ds
         title = name + '_hmm_rates'
         figure, axis = plt.subplots(figsize=(4, 2.5), layout='constrained')
         # axis = axes[i]
@@ -1076,7 +1073,8 @@ class File:
         """Return all selection variables from the dataset."""
         return self.dataset.get_variables(search='selection_').to_dataset()
 
-    def create_selection(self, variable, channel, aggregator, operator, threshold, name=None):
+    def create_selection(self, method: Literal["threshold"], variable, select=None, name=None,
+                         selection_configuration=None, apply=None):
         # TODO: Make this more general like classification
         """
         Create a new selection based on a threshold applied to a variable.
@@ -1261,12 +1259,12 @@ class File:
                     classification_configurations[name] = None
         return classification_configurations
 
-    def create_classification(self, classification_type: Literal["threshold", "hmm"], variable, select=None, name=None, classification_configuration=None, apply=None):
+    def create_classification(self, method: Literal["threshold", "hmm"], variable, select=None, name=None, apply=None, **classification_configuration):
         """
         Create a new classification.
 
         Parameters:
-            classification_type (str): The type of classification ('threshold' or 'hmm').
+            method (str): The type of classification ('threshold' or 'hmm').
             variable (str): The name of the variable to classify.
             select (optional): A selection to apply before classification.
             name (str, optional): The name of the classification.
@@ -1283,7 +1281,7 @@ class File:
             variable = traces.name
 
         if name is None:
-            name = classification_type
+            name = method
         if not name.startswith('classification_'):
             name = 'classification_' + name
 
@@ -1293,11 +1291,11 @@ class File:
         if select is not None:
             traces = traces.sel(**select)
 
-        if classification_type == 'threshold':
+        if method == 'threshold':
             ds = classify_threshold(traces, **classification_configuration).to_dataset()
             # TODO: perhaps replace the following line with some function that actually spits out the classification configuration.
             add_configuration_to_dataarray(ds.classification, classify_threshold, classification_configuration)
-        elif classification_type in ['hmm', 'hidden_markov_model']:
+        elif method in ['hmm', 'hidden_markov_model']:
             # ds = hmm_traces(self.FRET, n_components=2, covariance_type="full", n_iter=100) # Old
             classification = self.classification
             selected = self.selected
@@ -1702,7 +1700,7 @@ class File:
 
 
 
-    def show_coordinates(self, axes=None, annotate=False,  highlighted=None, unit='pixel', scatter_configuration=None):
+    def show_coordinates(self, channels=0, axes=None, annotate=False,  highlighted=None, unit='pixel', scatter_configuration=None):
         # TODO: Consider making this a QWidget
         """
         Show detected molecule coordinates on a plot.
@@ -1720,20 +1718,25 @@ class File:
         if self.coordinates is None:
             return
 
+        if channels is None:
+            channels = self.channels
+
+        channel_indices = self.get_channel_indices_from_names(channels)
+
         if unit == 'pixel':
-            coordinates = self.coordinates
+            coordinates = self.coordinates.isel(channel=channel_indices)
         elif unit == 'metric':
-            coordinates = self.coordinates_metric
+            coordinates = self.coordinates_metric.isel(channel=channel_indices)
         else:
             raise ValueError('Unit can be either "pixel" or "metric"')
 
         if axes is None:
             figure, axes = plt.subplots(1, len(coordinates.channel), sharex=True, sharey=True, layout='constrained')
         else:
-            figure = axes[0].figure
-        figure.subplots_adjust(wspace=0, hspace=0)
+            figure = axes[0,0].figure
 
         PathCollections = []
+
         for ((i, c), axis) in zip(coordinates.groupby('channel'), axes.flatten()):
             pc = axis.scatter(*c.T, facecolors='none', edgecolors='red', **scatter_configuration)
             PathCollections.append(pc)
@@ -1748,15 +1751,15 @@ class File:
                 highlighted_coordinates=self.coordinates.sel(molecule=highlighted).stack(
                    {'peak': ('molecule', 'channel')}).T.values
                 axis.scatter(highlighted_coordinates[:, 0], highlighted_coordinates[:, 1], facecolors='magenta',
-                             edgecolors='white', **kwargs)
+                             edgecolors='white', **scatter_configuration)
 
             if annotate:
                 annotation = axis.annotate("", xy=(0, 1.03), xycoords=axis.transAxes) # x in data units, y in axes fraction
-                annotation.set_visible(False)
+                # annotation.set_visible(False)
 
         if annotate:
-            annotation = axes[0].annotate("", xy=(0, 1.03), xycoords=axes[0].transAxes) # x in data units, y in axes fraction
-            annotation.set_visible(False)
+            annotation = axes[0,0].annotate("", xy=(0, 1.03), xycoords=axes[0,0].transAxes) # x in data units, y in axes fraction
+            # annotation.set_visible(False)
 
             #molecule_indices = np.repeat(np.arange(0, self.number_of_molecules), self.number_of_channels)
             molecule_indices = self.molecule_in_file.values #np.repeat(self.molecule_in_file.values, self.number_of_channels)
@@ -1767,15 +1770,18 @@ class File:
 
                 # text = "Molecule number: {} \nSequence: {}".format(" ".join([str(indices[ind["ind"][0]])]),
                 #                        " ".join([str(sequences[ind["ind"][0]].decode('UTF-8'))]))
-                plot_index = ind["ind"]
-                molecule_index = molecule_indices[plot_index]
-                text = f'Molecule number: {", ".join(map(str, molecule_index))}'
+                if ind is None:
+                    text = f'Molecule number:'
+                else:
+                    plot_index = ind["ind"]
+                    molecule_index = molecule_indices[plot_index]
+                    text = f'Molecule number: {", ".join(map(str, molecule_index))}'
 
-                if hasattr(self, 'sequences'):
-                    sequence_names = [str(self.sequence_name[index]) for index in molecule_index]
-                    sequences = [str(self.sequence[index]) for index in molecule_index]
-                    text += f'\nSequence name: {", ".join(sequence_names)}'
-                    text += f'\nSequence: {", ".join(sequences)}'
+                    if hasattr(self, 'sequences'):
+                        sequence_names = [str(self.sequence_name[index]) for index in molecule_index]
+                        sequences = [str(self.sequence[index]) for index in molecule_index]
+                        text += f'\nSequence name: {", ".join(sequence_names)}'
+                        text += f'\nSequence: {", ".join(sequences)}'
 
                 annotation.set_text(text)
 
@@ -1786,19 +1792,19 @@ class File:
                     cont, ind = pc.contains(event)
                     if cont:
                         update_annotation(ind)
-                        annotation.set_visible(True)
+                        # annotation.set_visible(True)
                         figure.canvas.draw_idle()
                         return
                 else:
                     if vis:
-                        annotation.set_visible(False)
+                        update_annotation(None)
+                        # annotation.set_visible(False)
                         figure.canvas.draw_idle()
 
             figure.canvas.mpl_connect("motion_notify_event", hover)
 
     def show_coordinates_in_image(self, axes=None, unit='pixel', annotate=False, highlighted=None,
-                                  projection_image_configuration=None,
-                                  imshow_configuration=None, scatter_configuration=None):
+                                  image_configuration=None, imshow_configuration=None, scatter_configuration=None):
         # TODO: Finish docstring
         """
         Show projection image with overlaid molecule coordinates.
@@ -1808,10 +1814,13 @@ class File:
             highlighted: allows one or more molecules to be highlighted
             **kwargs: Additional arguments for show_image.
         """
+        if image_configuration is None:
+            image_configuration = arguments_from_json(self.coordinates.attrs['configuration'])['image_configuration']
 
-        figure, axes = self.show_image(axes=axes, unit=unit, image_configuration=projection_image_configuration,
-                                       imshow_configuration=imshow_configuration)
-        self.show_coordinates(axes=axes, annotate=annotate, highlighted=highlighted, unit=unit,
+        figure, axes = self.show_image(axes=axes, unit=unit, imshow_configuration=imshow_configuration,
+                                       **image_configuration)
+
+        self.show_coordinates(channels=image_configuration.get('channels', 0), axes=axes, annotate=annotate, highlighted=highlighted, unit=unit,
                               scatter_configuration=scatter_configuration)
 
         # plt.savefig(self.writepath.joinpath(self.name + '_ave_circles.png'), dpi=600)

@@ -11,7 +11,6 @@ image stacks.
 __all__ = ['BaSiC']
 
 from pathlib import Path
-import cv2
 import numpy as np
 from scipy.fftpack import dctn, idctn
 import tqdm
@@ -83,6 +82,7 @@ class BaSiC(object):
         AssertionError
             If no files found when input is a directory
         """
+        import cv2
         self.input_type = None
         self.extension = extension
         if isinstance(input, str) or isinstance(input, Path): # Directory
@@ -624,6 +624,7 @@ def get_photobleach(imgflt_stack, flatfield, darkfield=None, size=(128,128)):
     np.ndarray
         Photobleaching coefficients for each frame
     """
+    import cv2
     # Size is (x,y)
     img_stack = np.zeros((size[1], size[0], imgflt_stack.shape[0]))
 

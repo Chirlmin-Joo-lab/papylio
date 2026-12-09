@@ -4,15 +4,21 @@ Includes multiple methods for detecting spot-like features: adaptive thresholdin
 local maxima, relative local maxima, and contour-based centroid estimation.
 """
 import numpy as np
-import matplotlib.pyplot as plt
-import cv2
 import scipy.ndimage as ndimage
 import scipy.ndimage.filters as filters
 import xarray as xr
 import math
+import inspect
+import sys
 
 
-def find_peaks(image=None, method='local-maximum-auto', **kwargs):
+METHODS = {}
+
+def method(func):
+    METHODS[func.__name__] = func
+    return func
+
+def find_peaks(image=None, method='local_maximum_auto', **kwargs):
     """Dispatch to a peak-finding method and return coordinates as Nx2 array.
 
     Parameters
@@ -38,23 +44,14 @@ def find_peaks(image=None, method='local-maximum-auto', **kwargs):
     if isinstance(image, xr.DataArray):
         image = image.values
 
-    if method == 'AKAZE':
-        coordinates = analyze(image, **kwargs)[2]
-    elif method == 'absolute-threshold':
-        coordinates = find_peaks_absolute_threshold(image, **kwargs)
-    elif method == 'adaptive-threshold':
-        coordinates = find_peaks_adaptive_threshold(image, **kwargs)
-    elif method == 'local-maximum':
-        coordinates = find_peaks_local_maximum(image, **kwargs)
-    elif method == 'local-maximum-auto':
-        coordinates = find_peaks_local_maximum_auto(image, **kwargs)
-    elif method == 'relative-local-maximum':
-        coordinates = find_peaks_relative_local_maximum(image, **kwargs)
+    if method in METHODS:
+        coordinates = METHODS[method](image, **kwargs)
     else:
-        raise ValueError(f'Unkown method {method}.')
+        raise ValueError(f'Unknown method {method}.')
     return coordinates
 
-def find_peaks_absolute_threshold(image, threshold = None, minimum_area = 5, maximum_area = 15):
+@method
+def absolute_threshold(image, threshold = None, minimum_area = 5, maximum_area = 15):
     """Find connected components above a fixed absolute threshold and return centroids.
 
     Parameters
@@ -78,7 +75,8 @@ def find_peaks_absolute_threshold(image, threshold = None, minimum_area = 5, max
     coordinates = coordinates_from_contours(image_thresholded, minimum_area, maximum_area)
     return coordinates
 
-def find_peaks_adaptive_threshold(image, minimum_area = 5, maximum_area = 15):
+@method
+def adaptive_threshold(image, minimum_area=5, maximum_area=15):
     """Adaptive local-thresholding followed by contour centroid extraction."""
     # This may be needed if we go from a 16-bit image to an 8 bit image
     # if bounds is None:
@@ -94,6 +92,8 @@ def find_peaks_adaptive_threshold(image, minimum_area = 5, maximum_area = 15):
     # image = ((image - lower_bound) / (upper_bound - lower_bound) * 255)
     # image = np.clip(image, 0, 255).astype('uint8')
 
+    import cv2
+
     image_thresholded = cv2.adaptiveThreshold(image.astype(np.uint8),
                                               maxValue=1,
                                               adaptiveMethod=cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
@@ -104,11 +104,12 @@ def find_peaks_adaptive_threshold(image, minimum_area = 5, maximum_area = 15):
 
     return coordinates
 
-def find_peaks_local_maximum(image,
-                             minimum_intensity_difference=25,
-                             maximum_intensity_difference=math.inf,
-                             filter_neighbourhood_size_min=10,
-                             filter_neighbourhood_size_max=5):
+@method
+def local_maximum(image,
+                  minimum_intensity_difference=25,
+                  maximum_intensity_difference=math.inf,
+                  filter_neighbourhood_size_min=10,
+                  filter_neighbourhood_size_max=5):
 
     """
     Find peaks based on local maxima.
@@ -162,11 +163,11 @@ def find_peaks_local_maximum(image,
     return coordinates
 
 
-
-def find_peaks_local_maximum_auto(image,
-                                  fraction_difference = 0.5,
-                                  filter_neighbourhood_size_min=10,
-                                  filter_neighbourhood_size_max=5):
+@method
+def local_maximum_auto(image,
+                       fraction_difference = 0.5,
+                       filter_neighbourhood_size_min=10,
+                       filter_neighbourhood_size_max=5):
 
     """
     Find peaks based on local maxima.
@@ -226,13 +227,13 @@ def find_peaks_local_maximum_auto(image,
 
     return coordinates
 
-
-def find_peaks_relative_local_maximum(image,
-                                      minimum_times_background=4.5,
-                                      maximum_times_background=math.inf,
-                                      filter_neighbourhood_size_min=10,
-                                      filter_sigma_min=25,
-                                      filter_neighbourhood_size_max=5):
+@method
+def relative_local_maximum(image,
+                            minimum_times_background=4.5,
+                            maximum_times_background=math.inf,
+                            filter_neighbourhood_size_min=10,
+                            filter_sigma_min=25,
+                            filter_neighbourhood_size_max=5):
     """Detect peaks based on local intensity relative to a smoothed background.
 
     Computes a local minimum image, smooths it with a Gaussian, then finds
@@ -279,6 +280,8 @@ def find_peaks_relative_local_maximum(image,
 
 def coordinates_from_contours(image_thresholded, minimum_area=5, maximum_area=15):
     """Extract centroids from binary mask using OpenCV contours and moment centroids."""
+    import cv2
+
     contours, hierarchy = cv2.findContours(image_thresholded.astype(np.uint8),
                                            cv2.RETR_EXTERNAL,
                                            cv2.CHAIN_APPROX_NONE)
@@ -430,16 +433,3 @@ def coordinates_from_contours(image_thresholded, minimum_area=5, maximum_area=15
 #
 # transformation_matrix, mask = cv2.findHomography(pts2, pts1, cv2.RANSAC, 20)
 #
-
-
-if __name__ == '__main__':
-    from papylio import Experiment
-    exp = Experiment(r'D:\ivoseverins\SURFdrive\Promotie\Code\Python\traceAnalysis\twoColourExampleData\20141017 - Holliday junction - Copy\HJC-50pM')
-    file = exp.files[2]
-    movie = file.movie
-    image = movie.make_average_image(write=False)
-
-    coordinates = find_peaks(image=image, method='adaptive-threshold', minimum_area=5, maximum_area=15)
-
-    plt.imshow(image)
-    plt.scatter(coordinates[:,0],coordinates[:,1],color='r')
