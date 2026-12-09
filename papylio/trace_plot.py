@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (QMainWindow, QPushButton, QWidget, QVBoxLayout, Q
                                QAbstractItemView)
 from PySide6.QtGui import QStandardItemModel, QStandardItem, QColor
 from PySide6.QtGui import QKeySequence, QCloseEvent, QDragMoveEvent
-from PySide6.QtCore import Qt, QModelIndex, QTimer
+from PySide6.QtCore import Qt, QModelIndex, QTimer, Signal
 
 import sys
 import time
