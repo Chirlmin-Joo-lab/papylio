@@ -9,11 +9,11 @@ import netCDF4
 import tabulate
 # import h5netcdf.legacyapi as netCDF4
 # import h5netcdf
-import tqdm
 from contextlib import ExitStack
 import xarray as xr
 import re
 import matplotlib.pyplot as plt
+from tqdm.auto import tqdm
 
 from papylio.plugins.sequencing.plotting import plot_cluster_locations_per_tile
 #
@@ -319,7 +319,7 @@ class SequencingData:
         base_count = xr.DataArray(0, dims=['position', 'base'],
                                   coords={'position': positions, 'base': ['A', 'T', 'C', 'G']})
 
-        for p in tqdm.tqdm(base_count.position.values):
+        for p in tqdm(base_count.position.values):
             base_count[dict(position=p)] = \
                 [(sequences.str.get(p) == b).sum().item() for b in base_count.base.values]
 
@@ -370,7 +370,7 @@ class SequencingData:
         basepair_count.attrs['remove_incomplete_sequences'] = str(remove_incomplete_sequences)
 
 
-        for position_0 in tqdm.tqdm(positions):
+        for position_0 in tqdm(positions):
             bases_position_0 = sequences.str.get(position_0)
             for position_1 in positions:
                 bases_position_1 = sequences.str.get(position_1)
@@ -470,16 +470,16 @@ def read_sam_header(sam_filepath):
 #             yield b
 #
 #     with open(filepath, "rb") as f:
-#         count = sum(buf.count(b"\n") for buf in tqdm.tqdm(_make_gen(f.raw.read)))
+#         count = sum(buf.count(b"\n") for buf in tqdm(_make_gen(f.raw.read)))
 #     return count
 
 def number_of_lines(filepath):
     """Count total number of lines in a file."""
-    return sum(1 for line in tqdm.tqdm(filepath.open('r')))
+    return sum(1 for line in tqdm(filepath.open('r')))
 
 def number_of_sequence_alignments(sam_filepath):
     """Count number of non-header alignment records in SAM file."""
-    return sum(1 if line[0] != '@' else 0 for line in tqdm.tqdm(sam_filepath.open('r')))
+    return sum(1 if line[0] != '@' else 0 for line in tqdm(sam_filepath.open('r')))
 
 def bitwise_flag(flag, bit):
     """Extract specific bit from SAM flag integer."""
@@ -491,14 +491,14 @@ def number_of_primary_sequence_alignments(sam_filepath):
     sam_filepath = Path(sam_filepath)
     compiled_regex = re.compile('(?<=\t)\d*(?=\t)')
     is_primary_alignment_list = []
-    for line in tqdm.tqdm(sam_filepath.open('r'), 'Determine number of primary alignments'):
+    for line in tqdm(sam_filepath.open('r'), 'Determine number of primary alignments'):
         if line[0] != '@': # Remove header lines
             is_primary_alignment = not bitwise_flag(int(compiled_regex.search(line).group()), 11)
             is_primary_alignment_list.append(is_primary_alignment)
     return np.sum(is_primary_alignment_list)
 
     # return sum(bitwise_flag(int(compiled_regex.search(line).group()), 11)
-    #            if line[0]!='@' else 0 for line in tqdm.tqdm(sam_filepath.open('r')))
+    #            if line[0]!='@' else 0 for line in tqdm(sam_filepath.open('r')))
 
 
 def parse_sam(sam_filepath, read_name='read1', remove_duplicates=True, add_aligned_sequence=False, extract_sequence_subset=False,
@@ -527,7 +527,7 @@ def parse_sam(sam_filepath, read_name='read1', remove_duplicates=True, add_align
                                 read_name + '_sequence', read_name + '_quality'],
                          chunksize=chunksize) as reader:
 
-            for i, chunk in tqdm.tqdm(enumerate(reader), 'Parse sam file', total=number_of_sequences//chunksize+1):
+            for i, chunk in tqdm(enumerate(reader), 'Parse sam file', total=number_of_sequences//chunksize+1):
                 df_chunk = chunk
                 df_chunk.index.name = 'sequence'
                 if remove_duplicates:
@@ -663,7 +663,7 @@ def fastq_data(fastq_filepath, read_name):
     quality = []
     expr = re.compile('[:@ \n]')
     with Path(fastq_filepath).open('r') as fq_file:
-        for line_index, line in enumerate(tqdm.tqdm(fq_file)):
+        for line_index, line in enumerate(tqdm(fq_file)):
             if line_index % 4 == 0:
                 name = line.strip()
                 instrument, run, flowcell, lane, tile, x, y = expr.split(name)[1:8]
@@ -753,7 +753,7 @@ def add_sequence_data_to_dataset(nc_filepath, fastq_filepath, read_name, chunksi
     # import h5netcdf.legacyapi as h5netcdf
     # with h5netcdf.Dataset(nc_filepath, 'a') as nc_file:
         end_index = 0
-        for i, sequence_data in tqdm.tqdm(enumerate(fastq_generator(fastq_filepath, chunksize=chunksize)), f'Add {read_name} to sequencing dataset', total=len(nc_file.dimensions['sequence'])//chunksize+1):
+        for i, sequence_data in tqdm(enumerate(fastq_generator(fastq_filepath, chunksize=chunksize)), f'Add {read_name} to sequencing dataset', total=len(nc_file.dimensions['sequence'])//chunksize+1):
             if i == 0:
                 size = len(sequence_data['sequence'][0])
                 sequence_variable_name = read_name + '_sequence'

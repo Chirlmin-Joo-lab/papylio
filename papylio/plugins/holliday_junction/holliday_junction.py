@@ -9,7 +9,7 @@ import pandas as pd
 import xarray as xr
 import numpy as np
 import itertools
-import tqdm
+from tqdm.auto import tqdm
 from matplotlib import patches
 from papylio.plugins.holliday_junction.sequence_generation import all_basepaired_subsets
 
@@ -66,7 +66,7 @@ def basepaired_sequence_subset_count(sequence_subset_count, save_path):
     sequence_subset_count_bp = xr.DataArray(0, dims=('bp0', 'bp1', 'bp2', 'bp3'),
                                             coords={'bp0': basepairs, 'bp1': basepairs, 'bp2': basepairs,
                                                     'bp3': basepairs}).astype(sequence_subset_count2.dtype)
-    for bpc in tqdm.tqdm(itertools.product(basepairs, basepairs, basepairs, basepairs)):
+    for bpc in tqdm(itertools.product(basepairs, basepairs, basepairs, basepairs)):
         sequence_subset_count_bp.loc[dict(bp0=bpc[0], bp1=bpc[1], bp2=bpc[2], bp3=bpc[3])] = \
             sequence_subset_count2.sel(**{variable: (''.join(bpc)[1:] + ''.join(bpc)[0])})
 
@@ -155,7 +155,7 @@ def basepaired_sequence_subset_count(sequence_subset_count, save_path):
 #     data_bp = xr.DataArray(0, dims=('bp0', 'bp1', 'bp2', 'bp3'),
 #                            coords={'bp0': basepairs, 'bp1': basepairs, 'bp2': basepairs,
 #                                    'bp3': basepairs}).astype(data.dtype)
-#     for bpc in tqdm.tqdm(itertools.product(basepairs, basepairs, basepairs, basepairs)):
+#     for bpc in tqdm(itertools.product(basepairs, basepairs, basepairs, basepairs)):
 #         data_bp.loc[dict(bp0=bpc[0], bp1=bpc[1], bp2=bpc[2], bp3=bpc[3])] = \
 #             data.sel(**{'sequence_subset': (''.join(bpc)[1:] + ''.join(bpc)[0])})
 #
@@ -282,7 +282,7 @@ def plot_holliday_junction(data, size=1, name=None, s2max=None, geometry='square
     # data_bp = xr.DataArray(0, dims=('bp0', 'bp1', 'bp2', 'bp3'),
     #                        coords={'bp0': basepairs, 'bp1': basepairs, 'bp2': basepairs,
     #                                'bp3': basepairs}).astype(data.dtype)
-    # for bpc in tqdm.tqdm(itertools.product(basepairs, basepairs, basepairs, basepairs)):
+    # for bpc in tqdm(itertools.product(basepairs, basepairs, basepairs, basepairs)):
     #     data_bp.loc[dict(bp0=bpc[0], bp1=bpc[1], bp2=bpc[2], bp3=bpc[3])] = \
     #         data.sel(**{'sequence_subset': (''.join(bpc)[1:] + ''.join(bpc)[0])})
     if axis is None:
@@ -536,7 +536,7 @@ def plot_basepaired_holliday_junction(data, size=1, name=None, s2max=None, geome
     # data_bp = xr.DataArray(0, dims=('bp0', 'bp1', 'bp2', 'bp3'),
     #                        coords={'bp0': basepairs, 'bp1': basepairs, 'bp2': basepairs,
     #                                'bp3': basepairs}).astype(data.dtype)
-    # for bpc in tqdm.tqdm(itertools.product(basepairs, basepairs, basepairs, basepairs)):
+    # for bpc in tqdm(itertools.product(basepairs, basepairs, basepairs, basepairs)):
     #     data_bp.loc[dict(bp0=bpc[0], bp1=bpc[1], bp2=bpc[2], bp3=bpc[3])] = \
     #         data.sel(**{'sequence_subset': (''.join(bpc)[1:] + ''.join(bpc)[0])})
     if axis is None:

@@ -7,7 +7,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from objectlist import ObjectList
 from scipy import stats
-from tqdm import tqdm
+from tqdm.auto import tqdm
 from matplotlib.ticker import MaxNLocator
 
 from objectlist import ObjectList

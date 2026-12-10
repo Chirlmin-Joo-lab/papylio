@@ -7,7 +7,7 @@ import matplotlib.path as pth
 import math
 from pathlib import Path
 from skimage.transform import AffineTransform, SimilarityTransform
-import tqdm
+from tqdm.auto import tqdm
 import pandas as pd
 import xarray as xr
 import os.path
@@ -128,7 +128,7 @@ class Experiment:
         tile_mapping_path.mkdir(parents=True, exist_ok=True)
 
         tile_mappings = []
-        for tile in tqdm.tqdm(sequencing_data.tile_numbers, 'Make tile mappings'):
+        for tile in tqdm(sequencing_data.tile_numbers, 'Make tile mappings'):
             mapping = mp.MatchPoint(source=coordinates_sm, destination=coordinates_seq.sel(sequence=tiles_seq==tile))
             mapping.transformation_type = 'linear'
             mapping.name = f'Tile {tile}'
@@ -149,8 +149,8 @@ class Experiment:
                                       coords={'mapping_name': list(self.tile_mappings_dict.keys()), 'sequence': coords['sequence'],
                                               'dimension': coords['dimension'], 'tile': coords['tile']})
         tile_mappings_dict = self.tile_mappings_dict
-        # for tile, coordinates in tqdm.tqdm(self.sequencing_data.coordinates.groupby('tile'), unit='tile'):
-        for tile in tqdm.tqdm(self.sequencing_data.tile_numbers, unit='tile'):
+        # for tile, coordinates in tqdm(self.sequencing_data.coordinates.groupby('tile'), unit='tile'):
+        for tile in tqdm(self.sequencing_data.tile_numbers, unit='tile'):
             for mapping_name, tile_mappings in tile_mappings_dict.items():
                 if tile in tile_mappings.keys():
                     coordinates_sm.loc[dict(mapping_name=mapping_name, sequence=(coordinates_sm.tile == tile))] = \

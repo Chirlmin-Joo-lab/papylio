@@ -7,7 +7,7 @@ from movies, and perform simple illumination correction estimations.
 import PIL.ImageFilter
 import numpy as np
 import xarray as xr
-from tqdm import tqdm
+from tqdm.auto import tqdm
 import dask_image.ndfilters
 import scipy.ndimage
 

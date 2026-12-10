@@ -13,7 +13,7 @@ __all__ = ['BaSiC']
 from pathlib import Path
 import numpy as np
 from scipy.fftpack import dctn, idctn
-import tqdm
+from tqdm.auto import tqdm
 from numba import njit
 
 # From:
@@ -140,7 +140,7 @@ class BaSiC(object):
         if img_stack is None:
             img_stack = []
             if self.verbose:
-                gen = tqdm.tqdm(self.files, "Loading the images")
+                gen = tqdm(self.files, "Loading the images")
             else:
                 gen = self.files
             for this_file in gen:
@@ -206,7 +206,7 @@ class BaSiC(object):
         directory.mkdir(parents=True, exist_ok=True)
 
         # Loop over the images
-        for i in tqdm.tqdm(range(self.n_images), desc="Shading Correction"):
+        for i in tqdm(range(self.n_images), desc="Shading Correction"):
             this_file = self.files[i]
             this_img = self.img_stack[i, ...]
 
@@ -320,7 +320,7 @@ class BaSiC(object):
         Upsamples final flatfield and darkfield to original image dimensions.
         """
         if self.verbose:
-            pbar = tqdm.tqdm(desc="Reweighting Iteration", total=self.max_reweightingIterations)
+            pbar = tqdm(desc="Reweighting Iteration", total=self.max_reweightingIterations)
         while self.flag_reweigthing:
             self.update()
             if self.verbose:
@@ -486,7 +486,7 @@ def inexact_alm_l1(imgs, l_s, l_d, tol=1e-6, maxIter=500, weight=1, estimateDark
     converged = False
     iteration = 0
     if verbose:
-        pbar = tqdm.tqdm(desc="Iteration", total=maxIter)
+        pbar = tqdm(desc="Iteration", total=maxIter)
     while not(converged) and (iteration < maxIter): # TODO: Add tqdm
         # 1. Compute DCT of the flat-field Sf(k), and Ib(k)
         S = np.reshape(idctn(Sf, norm='ortho'), (1,P*Q)) # Flat-field in spatial domain

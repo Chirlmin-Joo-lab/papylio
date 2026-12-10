@@ -14,7 +14,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import xarray as xr
-import tqdm
+from tqdm.auto import tqdm
 
 from papylio.movie.shading_correction import BaSiC
 
@@ -180,10 +180,10 @@ def spatial_shading_correction(movies, method='BaSiC', illumination_index=0, fra
     selected_movies = [movie for movie in movies if illumination_index in movie.illumination_indices_in_movie]
     frame_with_illumination = [np.where(movie.illumination_index_per_frame == illumination_index)[0][frame_index] for movie in selected_movies]
     # frames = xr.concat([movie.read_frames([frame], apply_corrections=False, xarray=True, flatten_channels=False)
-    #                     for movie, frame in tqdm.tqdm(zip(selected_movies, first_frame_with_illumination))], dim='frame')
+    #                     for movie, frame in tqdm(zip(selected_movies, first_frame_with_illumination))], dim='frame')
     # frames = frames.reset_index('frame', drop=True)
     frames = np.vstack([movie.read_frames([frame], apply_corrections=False, xarray=False, flatten_channels=False)
-                        for movie, frame in tqdm.tqdm(zip(selected_movies, frame_with_illumination),
+                        for movie, frame in tqdm(zip(selected_movies, frame_with_illumination),
                                             'Read frames', len(selected_movies))])
 
     flatfield = np.ones_like(frames[0], dtype=float)

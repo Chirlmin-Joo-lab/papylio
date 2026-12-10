@@ -3,7 +3,7 @@
 Functions to inspect dimensions, merge multiple netCDF files along a concatenation
 axis, and initialize/append variables while preserving metadata.
 """
-import tqdm
+from tqdm.auto import tqdm
 import numpy as np
 import netCDF4
 from joblib import Parallel, delayed
@@ -92,7 +92,7 @@ def merge_datasets(files_in, file_out, concat_dim, init_file=None, with_selected
             init_dataset_like(ds_in, ds_out, concat_dim, concat_dim_size=concat_dim_size)
 
         start_index_out = 0
-        for file_in in tqdm.tqdm(files_in):
+        for file_in in tqdm(files_in):
             with netCDF4.Dataset(file_in) as ds_in:
                 if with_selected_only:
                     _, start_index_out = append_to_dataset(ds_in, ds_out, concat_dim, selection_in=ds_in['selected'][:].astype(bool),
@@ -113,7 +113,7 @@ def reorder_datasets_using_sequence_subset(files_in, folder_out, concat_dim):
     """
     folder_out = Path(folder_out)
     folder_out.mkdir(exist_ok=False)
-    for file_in in tqdm.tqdm(files_in):
+    for file_in in tqdm(files_in):
         with netCDF4.Dataset(file_in) as ds_in:
             # selection = np.squeeze(ds['sequence_subset'][:].view('S8') != b'--------')
             sequence_subsets = ds_in['sequence_subset'][:]

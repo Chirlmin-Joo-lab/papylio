@@ -6,7 +6,7 @@ creating projection images, and applying corrections.
 
 import itertools
 import warnings
-import tqdm
+from tqdm.auto import tqdm
 import re
 import json
 from dataclasses import dataclass
@@ -930,17 +930,19 @@ class Movie:
         image = self.separate_channels(np.zeros((self.height, self.width)).astype('float64'), self.channel_arrangement)
         frame_indices_subsets = np.array_split(frame_indices, len(frame_indices) // self.chunk_size + 1)
 
+        import sys
+
         if projection == 'average':
             number_of_frames = len(frame_indices)
             with self:
-                for frame_indices_subset in tqdm.tqdm(frame_indices_subsets, desc='Average image'):
+                for frame_indices_subset in tqdm(frame_indices_subsets, desc='Projection image', file=sys.stdout, leave=None):
                     frames = self.read_frames(frame_indices_subset, **read_frames_kwargs)
                     image = image + frames.sum(axis=0)
                 # TODO: Check whether this is a good way to average, i.e. do the values not get too big.
             image = (image / number_of_frames)
         elif projection == 'maximum':
             with self:
-                for frame_indices_subset in tqdm.tqdm(frame_indices_subsets, desc='Maximum projection image'):
+                for frame_indices_subset in tqdm(frame_indices_subsets, desc='Projection image', file=sys.stdout, leave=None):
                     frames = self.read_frames(frame_indices_subset, **read_frames_kwargs)
                     image = np.maximum(image, frames.max(axis=0))
         return image.astype('float32')

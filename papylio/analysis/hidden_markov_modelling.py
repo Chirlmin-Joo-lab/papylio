@@ -10,7 +10,6 @@ from itertools import accumulate, groupby
 import pomegranate as pg
 from pomegranate.distributions import Normal
 from pomegranate.hmm import DenseHMM
-import tqdm
 from objectlist import ObjectList
 from copy import deepcopy
 import scipy.linalg
