@@ -2,7 +2,7 @@ import PySide6
 import os
 from pathlib import Path
 
-import tqdm
+from tqdm.auto import tqdm
 import yaml
 import numpy as np
 import pandas as pd
@@ -370,7 +370,7 @@ class Experiment:
         """
         file_paths_and_extensions = self.find_file_paths_and_extensions(paths)
 
-        for file_path, extensions in tqdm.tqdm(file_paths_and_extensions.items(), 'Import files'):
+        for file_path, extensions in tqdm(file_paths_and_extensions.items(), 'Import files'):
             if not test_duplicates or (file_path.absolute().relative_to(self.main_path) not in self.file_paths):
                 self.files.append(File(file_path, extensions, self, microscope=self.microscope, perform_logging=self.perform_logging))
             else:
