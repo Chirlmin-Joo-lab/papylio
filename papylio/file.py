@@ -899,7 +899,7 @@ class File:
 
         if peak_finding_configuration is None:
             #TODO: Also make it possible to input just a dict, instead of a list of dicts
-            peak_finding_configuration =[{'method': 'local-maximum-auto', 'filter_neighbourhood_size_min': 10,
+            peak_finding_configuration =[{'method': 'local_maximum_auto', 'filter_neighbourhood_size_min': 10,
                                                       'filter_neighbourhood_size_max': 5}] * self.movie.number_of_channels
 
         image = self.get_image(**projection_image_configuration)
