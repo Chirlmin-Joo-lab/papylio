@@ -693,6 +693,7 @@ class File:
         Parameters:
             coordinates (xarray.DataArray): The coordinates to set.
         """
+        self.dataset.clear_variables('molecule', 'molecule_in_file', 'file', 'selected') # TODO: Replace this when dependencies are implemented.
         self.dataset.set_variables(coordinates=coordinates.drop_vars('file', errors='ignore'), overwrite=True)
         # TODO: Perhaps move this to the selection and make show_traces independent from selected.
         self.add_selected_to_dataset()
