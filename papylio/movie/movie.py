@@ -396,6 +396,18 @@ class Movie:
             self.dataset.set_coordinate(frame=frame_indices)
         return self.dataset.frame.values
 
+    def frame_indices_with_illumination(self, frame_indices=None, illuminations=None):
+        if frame_indices is None:
+            frame_indices = self.frame_indices
+        if illuminations is None:
+            illuminations = self.illuminations
+
+        illumination_indices = self.get_illumination_indices_from_names(illuminations)
+        frame_indices = frame_indices[np.isin(self.illumination_index_per_frame.values[frame_indices], illumination_indices)]
+        if len(frame_indices) == 0:
+            raise ValueError(f'No frames found for illuminations {illuminations}')
+        return frame_indices
+
     @property
     def time(self):
         """xr.DataArray : Time coordinate for each frame"""
@@ -1011,14 +1023,8 @@ class Movie:
         if np.max(frame_indices) > self.number_of_frames-1:
             raise ValueError(f'Incorrect frame indices, choose frames between 0 and {self.number_of_frames - 1}')
 
-        illumination_indices = self.get_illumination_indices_from_names(illuminations)
-        illumination_indices = np.intersect1d(illumination_indices, self.illumination_indices_in_movie)
-        illuminations = [self.illuminations[i] for i in illumination_indices]
-
         # Select frame_indices with illumination
-        frame_indices = frame_indices[np.isin(self.illumination_index_per_frame.values[frame_indices], illumination_indices)]
-        if len(frame_indices) == 0:
-            raise ValueError(f'No frames found for illuminations {illuminations}')
+        frame_indices = self.frame_indices_with_illumination(frame_indices, illuminations)
 
         if projection is None:
             image = self.read_frames(frame_indices, apply_corrections=apply_corrections, xarray=True, flatten_channels=False)
@@ -1033,9 +1039,6 @@ class Movie:
             channel_indices = self.get_channel_indices_from_names(channels)
             image = image[...,channel_indices,:,:]
             image.attrs['channel_arrangement'] = [[list(range(len(channel_indices)))]]
-            channels = [self.channels[i] for i in channel_indices]
-        else:
-            channels = self.channels
 
         if overlay_channels:
             image = self.overlay_channels(image)
@@ -1067,6 +1070,22 @@ class Movie:
     #         filepath = self.writepath.joinpath(filename)
     #         plt.imsave(filepath.with_suffix('.png'), images_combined)
 
+    def normalize_image_configuration(self, image_configuration):
+        if 'channels' in image_configuration:
+            channel_indices = self.get_channel_indices_from_names(image_configuration['channels'])
+            image_configuration['channels'] = [self.channels[i] for i in channel_indices]
+        else:
+            image_configuration['channels'] = self.channels
+
+        if 'illuminations' in image_configuration:
+            illumination_indices = self.get_illumination_indices_from_names(image_configuration['illuminations'])
+            illumination_indices = np.intersect1d(illumination_indices, self.illumination_indices_in_movie)
+        else:
+            illumination_indices = self.illumination_indices_in_movie
+        image_configuration['illuminations'] = [self.illuminations[i] for i in illumination_indices]
+
+        return image_configuration
+
     def get_image(self, load=True, only_save_projections=True, **image_configuration):
         """
         Get or generate a projection image.
@@ -1083,6 +1102,8 @@ class Movie:
 
         if not self.images_directory.exists():
             self.images_directory.mkdir(exist_ok=True)
+
+        image_configuration = self.normalize_image_configuration(image_configuration)
 
         if load:
             image = self.load_image(self.images_directory / self.name, **image_configuration)
