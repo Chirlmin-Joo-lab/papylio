@@ -1701,7 +1701,8 @@ class File:
 
 
 
-    def show_coordinates(self, channels=0, axes=None, annotate=False,  highlighted=None, unit='pixel', scatter_configuration=None):
+    def show_coordinates(self, channels=0, axes=None, annotate=False,  highlighted=None, unit='pixel',
+                         scatter_configuration=None, scatter_configuration_unselected=None, scatter_configuration_highlighted=None):
         # TODO: Consider making this a QWidget
         """
         Show detected molecule coordinates on a plot.
@@ -1714,7 +1715,18 @@ class File:
             **scatter_configuration: Additional arguments for scatter plot.
         """
         if scatter_configuration is None:
-            scatter_configuration = {}
+            scatter_configuration = dict()
+        if scatter_configuration_unselected is None:
+            scatter_configuration_unselected = dict()
+        if scatter_configuration_highlighted is None:
+            scatter_configuration_highlighted = dict()
+
+        default_scatter_configuration = dict(facecolors='none', edgecolors='green')
+
+        scatter_configuration = {**default_scatter_configuration, **scatter_configuration}
+        scatter_configuration_unselected = {**scatter_configuration, 'edgecolors': 'red', **scatter_configuration_unselected}
+        scatter_configuration_highlighted = {**scatter_configuration, 'facecolors': 'magenta', 'edgecolors': 'white',
+                                             **scatter_configuration_highlighted}
 
         if self.coordinates is None:
             return
@@ -1739,11 +1751,11 @@ class File:
         PathCollections = []
 
         for ((i, c), axis) in zip(coordinates.groupby('channel'), axes.flatten()):
-            pc = axis.scatter(*c.T, facecolors='none', edgecolors='red', **scatter_configuration)
+            pc = axis.scatter(*c.T, **scatter_configuration_unselected)
             PathCollections.append(pc)
 
             selected_coordinates = c.sel(molecule=self.selected.values)
-            axis.scatter(*selected_coordinates.T, facecolors='none', edgecolors='green', **scatter_configuration)
+            axis.scatter(*selected_coordinates.T, **scatter_configuration)
 
             if highlighted is not None:
                 #TODO temporal overrule (this is to be passed in)
@@ -1751,8 +1763,7 @@ class File:
 
                 highlighted_coordinates=self.coordinates.sel(molecule=highlighted).stack(
                    {'peak': ('molecule', 'channel')}).T.values
-                axis.scatter(highlighted_coordinates[:, 0], highlighted_coordinates[:, 1], facecolors='magenta',
-                             edgecolors='white', **scatter_configuration)
+                axis.scatter(highlighted_coordinates[:, 0], highlighted_coordinates[:, 1], **scatter_configuration_highlighted)
 
             if annotate:
                 annotation = axis.annotate("", xy=(0, 1.03), xycoords=axis.transAxes) # x in data units, y in axes fraction
