@@ -1220,6 +1220,9 @@ class Movie:
         # load_image = load_image, only_save_projections = only_save_projections,
         image = self.get_image(**image_configuration)
 
+        if imshow_configuration is None:
+            imshow_configuration = {}
+
         if unit == 'pixel':
             unit_string = ' (pixels)'
         elif unit == 'metric':
@@ -1562,6 +1565,9 @@ def show_single_image(image, figure=None, axes=None, imshow_configuration=None):
 
     if imshow_configuration is None:
         imshow_configuration = {}
+
+    vmin, vmax = np.nanpercentile(image, [1, 99])
+    imshow_configuration = {**{'vmin': vmin, 'vmax': vmax}, **imshow_configuration}
 
     for i, (im, axis) in enumerate(zip(image, axes.flatten())):
         axis.imshow(im, **imshow_configuration)
