@@ -80,11 +80,11 @@ def extract_traces(movie, coordinates, mask_size, neighbourhood_size=11):
 
         intensity = xr.DataArray(np.empty((len(coordinates.molecule), len(coordinates.channel), movie.number_of_frames)),
                                  dims=['molecule', 'channel', 'frame'],
-                                 coords=coordinates.drop('dimension').coords, name='intensity')
+                                 coords=coordinates.drop_vars('dimension').coords, name='intensity')
 
         # background_correction = xr.DataArray(np.empty((len(coordinates.molecule), len(coordinates.channel), movie.number_of_frames)),
         #                          dims=['molecule', 'channel', 'frame'],
-        #                          coords=coordinates.drop('dimension').coords, name='background_correction')
+        #                          coords=coordinates.drop_vars('dimension').coords, name='background_correction')
 
         # channel_offsets = xr.DataArray(np.vstack([channel.origin for channel in movie.channels]),
         #                                dims=('channel', 'dimension'),
